@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR → STL Generator</title>
+    <style>
+        :root {
+            --bg: #0b1220;
+            --panel: rgba(255, 255, 255, 0.08);
+            --panel2: rgba(255, 255, 255, 0.12);
+            --text: #e8eefc;
+            --muted: rgba(232, 238, 252, 0.72);
+            --border: rgba(255, 255, 255, 0.14);
+            --accent: #6ee7ff;
+            --accent2: #a78bfa;
+            --danger: #ff6b6b;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+            margin: 0;
+            color: var(--text);
+            background:
+                radial-gradient(1000px 500px at 12% 12%, rgba(110, 231, 255, 0.24), transparent 60%),
+                radial-gradient(900px 520px at 88% 18%, rgba(167, 139, 250, 0.22), transparent 60%),
+                radial-gradient(900px 600px at 50% 100%, rgba(16, 185, 129, 0.14), transparent 60%),
+                var(--bg);
+            min-height: 100vh;
+            padding: 28px 18px;
+        }
+
+        .shell {
+            max-width: 1050px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        h1 {
+            font-size: 22px;
+            margin: 0;
+            letter-spacing: 0.2px;
+        }
+
+        header p {
+            margin: 6px 0 0 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 900px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: linear-gradient(180deg, var(--panel), rgba(255, 255, 255, 0.05));
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+            overflow: visible;
+        }
+
+        .card h2 {
+            font-size: 14px;
+            margin: 0;
+            letter-spacing: 0.35px;
+            text-transform: uppercase;
+            color: rgba(232, 238, 252, 0.86);
+        }
+
+        .card .head {
+            padding: 14px 14px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .card .body { padding: 14px; }
+
+        label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .help {
+            width: 18px;
+            height: 18px;
+            padding: 0;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.06);
+            color: rgba(232, 238, 252, 0.92);
+            display: inline-grid;
+            place-items: center;
+            font-size: 12px;
+            font-weight: 800;
+            line-height: 1;
+            cursor: help;
+            position: relative;
+        }
+
+        .help:hover {
+            background: rgba(255, 255, 255, 0.10);
+        }
+
+        .help::before {
+            content: '';
+            position: absolute;
+            left: 22px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: 7px solid transparent;
+            border-right-color: rgba(0, 0, 0, 0.88);
+            display: none;
+            z-index: 60;
+        }
+
+        .help::after {
+            content: attr(data-tip);
+            position: absolute;
+            left: 32px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 240px;
+            max-width: min(280px, 70vw);
+            padding: 9px 10px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(0, 0, 0, 0.88);
+            color: rgba(232, 238, 252, 0.96);
+            font-size: 12px;
+            line-height: 1.35;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+            display: none;
+            z-index: 60;
+        }
+
+        .help:hover::before,
+        .help:hover::after,
+        .help:focus-visible::before,
+        .help:focus-visible::after {
+            display: block;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.25);
+            color: var(--text);
+            outline: none;
+        }
+
+        input::placeholder { color: rgba(232, 238, 252, 0.4); }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 520px) {
+            .row { grid-template-columns: 1fr; }
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .checkline {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 12px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.18);
+            color: rgba(232, 238, 252, 0.82);
+        }
+
+        .checkline input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+            padding: 0;
+            accent-color: var(--accent);
+            flex: 0 0 auto;
+        }
+
+        button {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: linear-gradient(180deg, rgba(110, 231, 255, 0.18), rgba(167, 139, 250, 0.16));
+            color: var(--text);
+            cursor: pointer;
+            font-weight: 600;
+            letter-spacing: 0.2px;
+        }
+
+        button.secondary {
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        .hint {
+            margin-top: 10px;
+            font-size: 12px;
+            color: rgba(232, 238, 252, 0.62);
+            line-height: 1.45;
+        }
+
+        .error {
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 107, 107, 0.35);
+            background: rgba(255, 107, 107, 0.12);
+            color: #ffd6d6;
+            display: none;
+        }
+
+        .qrStage {
+            display: grid;
+            place-items: center;
+            padding: 18px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+        }
+
+        .qr3dCanvas {
+            width: 100%;
+            height: 320px;
+            display: block;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.22);
+            outline: 1px solid rgba(255, 255, 255, 0.10);
+        }
+
+        .qr3dTop {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .qr3dWrap {
+            width: 100%;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            align-items: stretch;
+            gap: 12px;
+        }
+
+        .qr3dCanvases {
+            width: 100%;
+        }
+
+        .qr3dPitchWrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 10px;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.18);
+            outline: 1px solid rgba(255, 255, 255, 0.10);
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .qr3dZoom {
+            width: 78px;
+        }
+
+        .qr3dPitch {
+            writing-mode: bt-lr; /* vertical in Chromium */
+            appearance: slider-vertical;
+            -webkit-appearance: slider-vertical;
+            width: 18px;
+            height: 220px;
+        }
+
+        .details {
+            margin-top: 10px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.16);
+            overflow: hidden;
+        }
+
+        .details > summary {
+            cursor: pointer;
+            user-select: none;
+            list-style: none;
+            padding: 10px 12px;
+            font-size: 13px;
+            color: rgba(232, 238, 252, 0.86);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .details > summary::-webkit-details-marker { display: none; }
+
+        .details > summary .caret {
+            opacity: 0.75;
+            font-size: 12px;
+        }
+
+        .details[open] > summary {
+            border-bottom: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .details .inner {
+            padding: 12px;
+        }
+
+        .tiny {
+            font-size: 12px;
+            color: rgba(232, 238, 252, 0.6);
+        }
+
+        footer {
+            margin-top: 14px;
+            color: rgba(232, 238, 252, 0.55);
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <header>
+            <div>
+                <h1>QR → STL Generator</h1>
+                <p>Enter a URL, generate a QR code, then download a 3D-printable STL.</p>
+            </div>
+            <div class="tiny">Client-side only • No uploads</div>
+        </header>
+
+        <div class="grid">
+            <section class="card">
+                <div class="head">
+                    <h2>Input</h2>
+                    <button class="secondary" id="btnExample" type="button">Use Example</button>
+                </div>
+                <div class="body">
+                    <label for="urlInput">URL <button class="help" type="button" tabindex="0" data-tip="The link you want the QR to open. If you type example.com it will auto-fix to https://example.com.">?</button></label>
+                    <input id="urlInput" type="text" inputmode="url" placeholder="https://example.com" autocomplete="off" />
+                    <div class="row">
+                        <div>
+                            <label for="ecc">Error correction <button class="help" type="button" tabindex="0" data-tip="Higher correction (Q/H) is more robust to damage, but makes the QR denser. M is a good default.">?</button></label>
+                            <select id="ecc">
+                                <option value="M" selected>M (recommended)</option>
+                                <option value="L">L</option>
+                                <option value="Q">Q</option>
+                                <option value="H">H</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="marginModules">Quiet zone (modules) <button class="help" type="button" tabindex="0" data-tip="The blank border around the QR. Most scanners expect ~4 modules. Too small can make scanning fail.">?</button></label>
+                            <input id="marginModules" type="number" min="0" max="12" step="1" value="4" />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div>
+                            <label for="moduleMm">Module size (mm) <button class="help" type="button" tabindex="0" data-tip="Physical size of one QR square in the STL. Larger modules usually scan better (and print easier).">?</button></label>
+                            <input id="moduleMm" type="number" min="0.4" max="5" step="0.1" value="1.2" />
+                        </div>
+                        <div>
+                            <label for="baseThickness">Base thickness (mm) <button class="help" type="button" tabindex="0" data-tip="Thickness of the flat backing plate under the QR. Typical: 1.2–2.0mm.">?</button></label>
+                            <input id="baseThickness" type="number" min="0.4" max="10" step="0.1" value="1.6" />
+                        </div>
+                    </div>
+
+                    <div class="row" style="margin-top: 10px;">
+                        <div>
+                            <label for="stampOverhang">Stamp base overhang (mm) <button class="help" type="button" tabindex="0" data-tip="Extra border added to the stamp base plate. Make this larger than the cutter wall offset so the stamp can sit on top of the cutter and be pulled out cleanly without scraping the cookie edge.">?</button></label>
+                            <input id="stampOverhang" type="number" min="0" max="40" step="0.25" value="4" />
+                        </div>
+                        <div></div>
+                    </div>
+
+                    <div class="row">
+                        <div>
+                            <label for="pixelHeight">Raised pixel height (mm) <button class="help" type="button" tabindex="0" data-tip="How tall the black QR squares are above the base. Too low can lose contrast; too high can cause stringing.">?</button></label>
+                            <input id="pixelHeight" type="number" min="0.2" max="10" step="0.1" value="0.8" />
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+                        <div class="tiny" style="margin-bottom: 8px; color: rgba(232, 238, 252, 0.72);">Cookie cutter perimeter (separate part)</div>
+
+                        <div class="checkline">
+                            <input id="cutterEnabled" type="checkbox" checked />
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <div style="font-size: 13px;">Generate outer cutting wall</div>
+                                <button class="help" type="button" tabindex="0" data-tip="Adds an outer rectangular wall you can use to cut the cookie out of dough. Exported as a separate STL so the QR impression can stay lower and reduce suction.">?</button>
+                            </div>
+                        </div>
+
+                        <details id="cutterDetails" class="details">
+                            <summary>
+                                <span>Cutter wall settings</span>
+                                <span class="caret">Details ▾</span>
+                            </summary>
+                            <div class="inner">
+                                <div class="row" style="margin-top: 0;">
+                                    <div>
+                                        <label for="cutterWallHeight">Wall height (mm) <button class="help" type="button" tabindex="0" data-tip="How tall the cutting wall is. Typical cookie cutters are ~10–15mm tall.">?</button></label>
+                                        <input id="cutterWallHeight" type="number" min="4" max="60" step="0.5" value="10" />
+                                    </div>
+                                    <div>
+                                        <label for="cutterWallThickness">Wall thickness (mm) <button class="help" type="button" tabindex="0" data-tip="Thickness of the cutter wall. 1.0–1.6mm prints well; thicker is sturdier.">?</button></label>
+                                        <input id="cutterWallThickness" type="number" min="0.8" max="6" step="0.1" value="1.4" />
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div>
+                                        <label for="cutterGap">Clearance to wall (mm) <button class="help" type="button" tabindex="0" data-tip="How much space to leave between the stamp footprint and the inside of the cutter wall. Smaller = tighter wall; larger = less suction. Typical: 1–3mm.">?</button></label>
+                                        <input id="cutterGap" type="number" min="0" max="30" step="0.25" value="2.0" />
+                                    </div>
+                                    <div>
+                                        <label for="cutterInnerDraft">Anti-suction draft (mm) <button class="help" type="button" tabindex="0" data-tip="Expands the inner opening slightly at the cutting edge to reduce sticking/suction. 0 = straight walls. Typical: 0.2–0.6mm.">?</button></label>
+                                        <input id="cutterInnerDraft" type="number" min="0" max="2" step="0.1" value="0.4" />
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <div class="actions">
+                        <button id="btnGenerate" type="button">Generate</button>
+                        <button id="btnDownloadStl" type="button" disabled>Download STL(s)</button>
+                    </div>
+
+                    <div id="err" class="error"></div>
+                    <div class="hint">
+                        Tip: if you enter <span class="tiny">example.com</span>, it will auto-fix to <span class="tiny">https://example.com</span>.
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="head">
+                    <h2>3D Preview</h2>
+                    <div class="tiny" id="qrMeta">—</div>
+                </div>
+                <div class="body">
+                    <div class="qrStage">
+                        <div class="qr3dTop">
+                            <div class="tiny">3D preview (<span id="qr3dMode">Isometric</span>)</div>
+                            <button id="btnRotate3d" type="button" class="secondary">Rotate</button>
+                        </div>
+                        <div class="qr3dWrap">
+                            <div id="qr3dPitchWrap" class="qr3dPitchWrap" aria-label="Tilt control">
+                                <div class="tiny" style="opacity:0.85; margin-bottom:6px;">Tilt</div>
+                                <input id="qr3dPitch" class="qr3dPitch" type="range" min="0" max="85" step="1" value="55" orient="vertical" />
+                                <div class="tiny" id="qr3dPitchVal" style="opacity:0.85; margin-top:6px;">55°</div>
+
+                                <div class="tiny" style="opacity:0.85; margin-top:12px;">Zoom</div>
+                                <input id="qr3dZoom" class="qr3dZoom" type="range" min="0.6" max="3.5" step="0.05" value="1.9" />
+                                <div class="tiny" id="qr3dZoomVal" style="opacity:0.85; margin-top:6px;">1.90×</div>
+                            </div>
+                            <div class="qr3dCanvases">
+                                <canvas id="qr3dWebgl" class="qr3dCanvas" width="640" height="360" style="display:none"></canvas>
+                                <canvas id="qr3dCanvas" class="qr3dCanvas" width="640" height="360"></canvas>
+                            </div>
+                        </div>
+                        <div id="qr3dStatus" class="tiny" style="margin-top: 8px; opacity: 0.85;">Generate a QR to populate the model.</div>
+                    </div>
+
+                    <footer>
+                        STL exports a QR stamp (base + raised modules) and optionally a separate outer cutting wall.
+                    </footer>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode_UTF8.js"></script>
+    <script>
+        const els = {
+            urlInput: document.getElementById('urlInput'),
+            ecc: document.getElementById('ecc'),
+            marginModules: document.getElementById('marginModules'),
+            moduleMm: document.getElementById('moduleMm'),
+            baseThickness: document.getElementById('baseThickness'),
+            pixelHeight: document.getElementById('pixelHeight'),
+            stampOverhang: document.getElementById('stampOverhang'),
+            cutterEnabled: document.getElementById('cutterEnabled'),
+            cutterDetails: document.getElementById('cutterDetails'),
+            cutterWallHeight: document.getElementById('cutterWallHeight'),
+            cutterWallThickness: document.getElementById('cutterWallThickness'),
+            cutterGap: document.getElementById('cutterGap'),
+            cutterInnerDraft: document.getElementById('cutterInnerDraft'),
+            btnGenerate: document.getElementById('btnGenerate'),
+            btnExample: document.getElementById('btnExample'),
+            btnDownloadStl: document.getElementById('btnDownloadStl'),
+            err: document.getElementById('err'),
+            qrMeta: document.getElementById('qrMeta'),
+        };
+
+        /** @type {null | { text: string, qr: any }} */
+        let last = null;
+
+        function setError(message) {
+            if (!message) {
+                els.err.style.display = 'none';
+                els.err.textContent = '';
+                return;
+            }
+            els.err.style.display = 'block';
+            els.err.textContent = message;
+        }
+
+        function normalizeUrl(raw) {
+            const value = (raw || '').trim();
+            if (!value) return '';
+            if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) return value;
+            return `https://${value}`;
+        }
+
+        function safeFilenameFromUrl(url) {
+            try {
+                const u = new URL(url);
+                const host = u.hostname.replace(/[^a-z0-9.-]+/gi, '-').replace(/-+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+                return host || 'qr';
+            } catch {
+                return 'qr';
+            }
+        }
+
+        function downloadBlob(blob, filename) {
+            const a = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function fmtMm(n) {
+            return (Math.round(n * 1000) / 1000).toString();
+        }
+
+        function triNormal(ax, ay, az, bx, by, bz, cx, cy, cz) {
+            const ux = bx - ax, uy = by - ay, uz = bz - az;
+            const vx = cx - ax, vy = cy - ay, vz = cz - az;
+            const nx = uy * vz - uz * vy;
+            const ny = uz * vx - ux * vz;
+            const nz = ux * vy - uy * vx;
+            const len = Math.hypot(nx, ny, nz);
+            if (!isFinite(len) || len < 1e-12) return [0, 0, 0];
+            return [nx / len, ny / len, nz / len];
+        }
+
+        function stlFacet(ax, ay, az, bx, by, bz, cx, cy, cz) {
+            const [nx, ny, nz] = triNormal(ax, ay, az, bx, by, bz, cx, cy, cz);
+            return [
+                `facet normal ${nx} ${ny} ${nz}`,
+                `  outer loop`,
+                `    vertex ${ax} ${ay} ${az}`,
+                `    vertex ${bx} ${by} ${bz}`,
+                `    vertex ${cx} ${cy} ${cz}`,
+                `  endloop`,
+                `endfacet`,
+            ].join('\n');
+        }
+
+        function addQuad(lines, a, b, c, d) {
+            // two triangles: a-b-c and a-c-d
+            lines.push(stlFacet(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]));
+            lines.push(stlFacet(a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]));
+        }
+
+        function buildHeightmapStl({ qr, marginModules, moduleMm, baseThickness, pixelHeight, baseOverhangMm = 0, name }) {
+            const size = qr.modules.size;
+            const data = qr.modules.data;
+            const grid = size + marginModules * 2;
+            const heights = new Array(grid * grid);
+
+            function isDark(r, c) {
+                const rr = r - marginModules;
+                const cc = c - marginModules;
+                if (rr < 0 || cc < 0 || rr >= size || cc >= size) return false;
+                return !!data[rr * size + cc];
+            }
+
+            for (let r = 0; r < grid; r++) {
+                for (let c = 0; c < grid; c++) {
+                    const dark = isDark(r, c);
+                    heights[r * grid + c] = baseThickness + (dark ? pixelHeight : 0);
+                }
+            }
+
+            const overhang = Math.max(0, Number(baseOverhangMm || 0));
+
+            const W = grid * moduleMm;
+            const H = grid * moduleMm;
+            const Wb = W + overhang * 2;
+            const Hb = H + overhang * 2;
+            const xOff = overhang;
+            const yOff = overhang;
+
+            const lines = [];
+            lines.push(`solid ${name}`);
+
+            // Bottom face for the (possibly larger) base slab
+            lines.push(stlFacet(0, 0, 0, Wb, Hb, 0, Wb, 0, 0));
+            lines.push(stlFacet(0, 0, 0, 0, Hb, 0, Wb, Hb, 0));
+
+            if (overhang > 0) {
+                // Base top face (ring) at z=baseThickness
+                // North strip
+                addQuad(lines,
+                    [0, 0, baseThickness],
+                    [Wb, 0, baseThickness],
+                    [W + xOff, yOff, baseThickness],
+                    [xOff, yOff, baseThickness]
+                );
+                // South strip
+                addQuad(lines,
+                    [0, Hb, baseThickness],
+                    [xOff, H + yOff, baseThickness],
+                    [W + xOff, H + yOff, baseThickness],
+                    [Wb, Hb, baseThickness]
+                );
+                // West strip
+                addQuad(lines,
+                    [0, yOff, baseThickness],
+                    [xOff, yOff, baseThickness],
+                    [xOff, H + yOff, baseThickness],
+                    [0, H + yOff, baseThickness]
+                );
+                // East strip
+                addQuad(lines,
+                    [W + xOff, yOff, baseThickness],
+                    [Wb, yOff, baseThickness],
+                    [Wb, H + yOff, baseThickness],
+                    [W + xOff, H + yOff, baseThickness]
+                );
+
+                // Outer base perimeter walls (z 0..baseThickness)
+                // North edge (outside -Y)
+                addQuad(lines,
+                    [0, 0, 0],
+                    [0, 0, baseThickness],
+                    [Wb, 0, baseThickness],
+                    [Wb, 0, 0]
+                );
+                // South edge (outside +Y)
+                addQuad(lines,
+                    [0, Hb, 0],
+                    [Wb, Hb, 0],
+                    [Wb, Hb, baseThickness],
+                    [0, Hb, baseThickness]
+                );
+                // West edge (outside -X)
+                addQuad(lines,
+                    [0, 0, 0],
+                    [0, Hb, 0],
+                    [0, Hb, baseThickness],
+                    [0, 0, baseThickness]
+                );
+                // East edge (outside +X)
+                addQuad(lines,
+                    [Wb, 0, 0],
+                    [Wb, 0, baseThickness],
+                    [Wb, Hb, baseThickness],
+                    [Wb, Hb, 0]
+                );
+            } else {
+                // No overhang: the module region is the outer boundary. Build full-height perimeter walls.
+                for (let c = 0; c < grid; c++) {
+                    // North edge (r=0), outside -Y
+                    {
+                        const r = 0;
+                        const z = heights[r * grid + c];
+                        const x0 = xOff + c * moduleMm;
+                        const x1 = xOff + (c + 1) * moduleMm;
+                        const y = yOff;
+                        addQuad(lines,
+                            [x0, y, 0],
+                            [x0, y, z],
+                            [x1, y, z],
+                            [x1, y, 0]
+                        );
+                    }
+                    // South edge (r=grid-1), outside +Y
+                    {
+                        const r = grid - 1;
+                        const z = heights[r * grid + c];
+                        const x0 = xOff + c * moduleMm;
+                        const x1 = xOff + (c + 1) * moduleMm;
+                        const y = yOff + H;
+                        addQuad(lines,
+                            [x0, y, 0],
+                            [x1, y, 0],
+                            [x1, y, z],
+                            [x0, y, z]
+                        );
+                    }
+                }
+
+                for (let r = 0; r < grid; r++) {
+                    // West edge (c=0), outside -X
+                    {
+                        const c = 0;
+                        const z = heights[r * grid + c];
+                        const x = xOff;
+                        const y0 = yOff + r * moduleMm;
+                        const y1 = yOff + (r + 1) * moduleMm;
+                        addQuad(lines,
+                            [x, y0, 0],
+                            [x, y1, 0],
+                            [x, y1, z],
+                            [x, y0, z]
+                        );
+                    }
+                    // East edge (c=grid-1), outside +X
+                    {
+                        const c = grid - 1;
+                        const z = heights[r * grid + c];
+                        const x = xOff + W;
+                        const y0 = yOff + r * moduleMm;
+                        const y1 = yOff + (r + 1) * moduleMm;
+                        addQuad(lines,
+                            [x, y0, 0],
+                            [x, y0, z],
+                            [x, y1, z],
+                            [x, y1, 0]
+                        );
+                    }
+                }
+            }
+
+            // Top faces per cell
+            for (let r = 0; r < grid; r++) {
+                for (let c = 0; c < grid; c++) {
+                    const z = heights[r * grid + c];
+                    const x0 = xOff + c * moduleMm;
+                    const x1 = xOff + (c + 1) * moduleMm;
+                    const y0 = yOff + r * moduleMm;
+                    const y1 = yOff + (r + 1) * moduleMm;
+                    // +Z
+                    lines.push(stlFacet(x0, y0, z, x1, y0, z, x1, y1, z));
+                    lines.push(stlFacet(x0, y0, z, x1, y1, z, x0, y1, z));
+                }
+            }
+
+            // Inner boundary walls: where the module region meets the overhang ring.
+            // Only needed where the edge cell is taller than the flat baseThickness.
+            if (overhang > 0) {
+                for (let c = 0; c < grid; c++) {
+                    // North inner edge (y = yOff)
+                    {
+                        const r = 0;
+                        const z = heights[r * grid + c];
+                        if (z > baseThickness) {
+                            const x0 = xOff + c * moduleMm;
+                            const x1 = xOff + (c + 1) * moduleMm;
+                            const y = yOff;
+                            addQuad(lines,
+                                [x0, y, baseThickness],
+                                [x0, y, z],
+                                [x1, y, z],
+                                [x1, y, baseThickness]
+                            );
+                        }
+                    }
+                    // South inner edge (y = yOff + H)
+                    {
+                        const r = grid - 1;
+                        const z = heights[r * grid + c];
+                        if (z > baseThickness) {
+                            const x0 = xOff + c * moduleMm;
+                            const x1 = xOff + (c + 1) * moduleMm;
+                            const y = yOff + H;
+                            addQuad(lines,
+                                [x0, y, baseThickness],
+                                [x1, y, baseThickness],
+                                [x1, y, z],
+                                [x0, y, z]
+                            );
+                        }
+                    }
+                }
+
+                for (let r = 0; r < grid; r++) {
+                    // West inner edge (x = xOff)
+                    {
+                        const c = 0;
+                        const z = heights[r * grid + c];
+                        if (z > baseThickness) {
+                            const x = xOff;
+                            const y0 = yOff + r * moduleMm;
+                            const y1 = yOff + (r + 1) * moduleMm;
+                            addQuad(lines,
+                                [x, y0, baseThickness],
+                                [x, y1, baseThickness],
+                                [x, y1, z],
+                                [x, y0, z]
+                            );
+                        }
+                    }
+                    // East inner edge (x = xOff + W)
+                    {
+                        const c = grid - 1;
+                        const z = heights[r * grid + c];
+                        if (z > baseThickness) {
+                            const x = xOff + W;
+                            const y0 = yOff + r * moduleMm;
+                            const y1 = yOff + (r + 1) * moduleMm;
+                            addQuad(lines,
+                                [x, y0, baseThickness],
+                                [x, y0, z],
+                                [x, y1, z],
+                                [x, y1, baseThickness]
+                            );
+                        }
+                    }
+                }
+            }
+
+            // Internal step walls (only where heights differ)
+            for (let r = 0; r < grid; r++) {
+                for (let c = 0; c < grid; c++) {
+                    const h0 = heights[r * grid + c];
+                    const x0 = xOff + c * moduleMm;
+                    const x1 = xOff + (c + 1) * moduleMm;
+                    const y0 = yOff + r * moduleMm;
+                    const y1 = yOff + (r + 1) * moduleMm;
+
+                    // Edge to east
+                    if (c + 1 < grid) {
+                        const hE = heights[r * grid + (c + 1)];
+                        if (h0 !== hE) {
+                            const zLo = Math.min(h0, hE);
+                            const zHi = Math.max(h0, hE);
+                            const x = x1;
+                            // Wall should face from higher toward lower; winding isn’t critical for slicers.
+                            addQuad(lines,
+                                [x, y0, zLo],
+                                [x, y1, zLo],
+                                [x, y1, zHi],
+                                [x, y0, zHi]
+                            );
+                        }
+                    }
+
+                    // Edge to south
+                    if (r + 1 < grid) {
+                        const hS = heights[(r + 1) * grid + c];
+                        if (h0 !== hS) {
+                            const zLo = Math.min(h0, hS);
+                            const zHi = Math.max(h0, hS);
+                            const y = y1;
+                            addQuad(lines,
+                                [x0, y, zLo],
+                                [x1, y, zLo],
+                                [x1, y, zHi],
+                                [x0, y, zHi]
+                            );
+                        }
+                    }
+                }
+            }
+
+            lines.push(`endsolid ${name}`);
+            return lines.join('\n');
+        }
+
+        function buildCutterWallStl({ qr, marginModules, moduleMm, gapMm, wallThicknessMm, wallHeightMm, innerDraftMm, name }) {
+            const size = qr.modules.size;
+            const grid = size + marginModules * 2;
+
+            const W = grid * moduleMm;
+            const H = grid * moduleMm;
+
+            const gap = Math.max(0, Number(gapMm || 0));
+            const wallT = Math.max(0.6, Number(wallThicknessMm || 1.2));
+            const wallH = Math.max(1, Number(wallHeightMm || 12));
+
+            // Inner draft expands the inner opening at the cutting edge (z=0).
+            // Clamp so the bottom wall thickness stays positive.
+            const maxDraft = Math.max(0, wallT - 0.35);
+            const draft = Math.max(0, Math.min(Number(innerDraftMm || 0), maxDraft));
+
+            const outerMinX = -gap - wallT;
+            const outerMaxX = W + gap + wallT;
+            const outerMinY = -gap - wallT;
+            const outerMaxY = H + gap + wallT;
+
+            const innerTopMinX = -gap;
+            const innerTopMaxX = W + gap;
+            const innerTopMinY = -gap;
+            const innerTopMaxY = H + gap;
+
+            const innerBotMinX = innerTopMinX - draft;
+            const innerBotMaxX = innerTopMaxX + draft;
+            const innerBotMinY = innerTopMinY - draft;
+            const innerBotMaxY = innerTopMaxY + draft;
+
+            const lines = [];
+            lines.push(`solid ${name}`);
+
+            const z0 = 0;
+            const z1 = wallH;
+
+            // Outer vertical faces
+            // North (outerMinY)
+            addQuad(lines,
+                [outerMinX, outerMinY, z0],
+                [outerMinX, outerMinY, z1],
+                [outerMaxX, outerMinY, z1],
+                [outerMaxX, outerMinY, z0]
+            );
+            // South (outerMaxY)
+            addQuad(lines,
+                [outerMinX, outerMaxY, z0],
+                [outerMaxX, outerMaxY, z0],
+                [outerMaxX, outerMaxY, z1],
+                [outerMinX, outerMaxY, z1]
+            );
+            // West (outerMinX)
+            addQuad(lines,
+                [outerMinX, outerMinY, z0],
+                [outerMinX, outerMaxY, z0],
+                [outerMinX, outerMaxY, z1],
+                [outerMinX, outerMinY, z1]
+            );
+            // East (outerMaxX)
+            addQuad(lines,
+                [outerMaxX, outerMinY, z0],
+                [outerMaxX, outerMinY, z1],
+                [outerMaxX, outerMaxY, z1],
+                [outerMaxX, outerMaxY, z0]
+            );
+
+            // Inner faces (slightly drafted)
+            // North (innerMinY)
+            addQuad(lines,
+                [innerBotMinX, innerBotMinY, z0],
+                [innerTopMinX, innerTopMinY, z1],
+                [innerTopMaxX, innerTopMinY, z1],
+                [innerBotMaxX, innerBotMinY, z0]
+            );
+            // South (innerMaxY)
+            addQuad(lines,
+                [innerBotMinX, innerBotMaxY, z0],
+                [innerBotMaxX, innerBotMaxY, z0],
+                [innerTopMaxX, innerTopMaxY, z1],
+                [innerTopMinX, innerTopMaxY, z1]
+            );
+            // West (innerMinX)
+            addQuad(lines,
+                [innerBotMinX, innerBotMinY, z0],
+                [innerBotMinX, innerBotMaxY, z0],
+                [innerTopMinX, innerTopMaxY, z1],
+                [innerTopMinX, innerTopMinY, z1]
+            );
+            // East (innerMaxX)
+            addQuad(lines,
+                [innerBotMaxX, innerBotMinY, z0],
+                [innerTopMaxX, innerTopMinY, z1],
+                [innerTopMaxX, innerTopMaxY, z1],
+                [innerBotMaxX, innerBotMaxY, z0]
+            );
+
+            // Top face (ring) at z1, split into 4 strips
+            // North strip
+            addQuad(lines,
+                [outerMinX, outerMinY, z1],
+                [outerMaxX, outerMinY, z1],
+                [innerTopMaxX, innerTopMinY, z1],
+                [innerTopMinX, innerTopMinY, z1]
+            );
+            // South strip
+            addQuad(lines,
+                [outerMinX, outerMaxY, z1],
+                [innerTopMinX, innerTopMaxY, z1],
+                [innerTopMaxX, innerTopMaxY, z1],
+                [outerMaxX, outerMaxY, z1]
+            );
+            // West strip
+            addQuad(lines,
+                [outerMinX, innerTopMinY, z1],
+                [innerTopMinX, innerTopMinY, z1],
+                [innerTopMinX, innerTopMaxY, z1],
+                [outerMinX, innerTopMaxY, z1]
+            );
+            // East strip
+            addQuad(lines,
+                [innerTopMaxX, innerTopMinY, z1],
+                [outerMaxX, innerTopMinY, z1],
+                [outerMaxX, innerTopMaxY, z1],
+                [innerTopMaxX, innerTopMaxY, z1]
+            );
+
+            // Bottom face (ring) at z0, split into 4 strips
+            // North strip
+            addQuad(lines,
+                [outerMinX, outerMinY, z0],
+                [innerBotMinX, innerBotMinY, z0],
+                [innerBotMaxX, innerBotMinY, z0],
+                [outerMaxX, outerMinY, z0]
+            );
+            // South strip
+            addQuad(lines,
+                [outerMinX, outerMaxY, z0],
+                [outerMaxX, outerMaxY, z0],
+                [innerBotMaxX, innerBotMaxY, z0],
+                [innerBotMinX, innerBotMaxY, z0]
+            );
+            // West strip
+            addQuad(lines,
+                [outerMinX, innerBotMinY, z0],
+                [outerMinX, innerBotMaxY, z0],
+                [innerBotMinX, innerBotMaxY, z0],
+                [innerBotMinX, innerBotMinY, z0]
+            );
+            // East strip
+            addQuad(lines,
+                [innerBotMaxX, innerBotMinY, z0],
+                [innerBotMaxX, innerBotMaxY, z0],
+                [outerMaxX, innerBotMaxY, z0],
+                [outerMaxX, innerBotMinY, z0]
+            );
+
+            lines.push(`endsolid ${name}`);
+            return lines.join('\n');
+        }
+
+        function buildModulesData(qrGen) {
+            const size = qrGen.getModuleCount();
+            const data = new Array(size * size);
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    data[r * size + c] = !!qrGen.isDark(r, c);
+                }
+            }
+            return { size, data };
+        }
+
+        async function generate() {
+            setError('');
+
+            if (!window.qrcode) {
+                setError('QR library failed to load. If you are offline, you may need an internet connection for the CDN (qrcode-generator).');
+                return;
+            }
+
+            // Ensure UTF-8 support when available
+            if (qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) {
+                qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+            }
+
+            const text = normalizeUrl(els.urlInput.value);
+            if (!text) {
+                setError('Please enter a URL.');
+                return;
+            }
+
+            try {
+                // Validate URL (allows custom schemes too, but we try to parse)
+                // If it throws, we still allow it if it looks like a URL-ish string.
+                new URL(text);
+            } catch {
+                setError('That does not look like a valid URL.');
+                return;
+            }
+
+            const ecc = els.ecc.value;
+            const marginModules = Math.max(0, Math.min(12, Number(els.marginModules.value || 0)));
+            const moduleMm = Math.max(0.4, Number(els.moduleMm.value || 1));
+            const baseThickness = Math.max(0.1, Number(els.baseThickness.value || 1.6));
+            const pixelHeight = Math.max(0.1, Number(els.pixelHeight.value || 1.2));
+            const stampOverhang = Math.max(0, Number(els.stampOverhang?.value || 0));
+
+            const cutterEnabled = !!els.cutterEnabled?.checked;
+            // If the user has an old/silly value in localStorage (e.g. 40mm), auto-snap it back
+            // to something proportional to the stamp height so the preview stays sensible.
+            const recommendedWallH = Math.max(4, Math.min(60, Math.round((((baseThickness + pixelHeight) * 4) / 0.5)) * 0.5));
+            let cutterWallHeight = Math.max(1, Number(els.cutterWallHeight?.value || recommendedWallH));
+            const cutterWallThickness = Math.max(0.6, Number(els.cutterWallThickness?.value || 1.2));
+            const cutterGap = Math.max(0, Number(els.cutterGap?.value || 0.5));
+            const cutterInnerDraft = Math.max(0, Number(els.cutterInnerDraft?.value || 0.2));
+
+            if (els.cutterWallHeight && Number.isFinite(cutterWallHeight)) {
+                const tooTall = cutterWallHeight > Math.max(20, recommendedWallH * 2);
+                if (tooTall) {
+                    cutterWallHeight = recommendedWallH;
+                    els.cutterWallHeight.value = String(recommendedWallH);
+                }
+            }
+
+            const qrGen = qrcode(0, ecc);
+            qrGen.addData(text, 'Byte');
+            qrGen.make();
+            els.qrMeta.textContent = `${qrGen.getModuleCount()}×${qrGen.getModuleCount()} modules`;
+
+            const modules = buildModulesData(qrGen);
+            last = { text, qr: { modules } };
+
+            window.dispatchEvent(new CustomEvent('qr:generated', {
+                detail: {
+                    text,
+                    modules,
+                    marginModules,
+                    moduleMm,
+                    baseThickness,
+                    pixelHeight,
+                    stampOverhang,
+                    cutterEnabled,
+                    cutterWallHeight,
+                    cutterWallThickness,
+                    cutterGap,
+                    cutterInnerDraft,
+                }
+            }));
+
+            els.btnDownloadStl.disabled = false;
+
+            // Snap normalized URL back into the box
+            els.urlInput.value = text;
+
+            // Store last-used settings
+            localStorage.setItem('qr_url', text);
+            localStorage.setItem('qr_ecc', ecc);
+            localStorage.setItem('qr_margin', String(marginModules));
+            localStorage.setItem('qr_moduleMm', String(moduleMm));
+            localStorage.setItem('qr_baseThickness', String(baseThickness));
+            localStorage.setItem('qr_pixelHeight', String(pixelHeight));
+            localStorage.setItem('qr_stampOverhang', String(stampOverhang));
+
+            localStorage.setItem('qr_cutterEnabled', cutterEnabled ? '1' : '0');
+            localStorage.setItem('qr_cutterWallHeight', String(cutterWallHeight));
+            localStorage.setItem('qr_cutterWallThickness', String(cutterWallThickness));
+            localStorage.setItem('qr_cutterGap', String(cutterGap));
+            localStorage.setItem('qr_cutterInnerDraft', String(cutterInnerDraft));
+        }
+
+        function loadSettings() {
+            const url = localStorage.getItem('qr_url');
+            if (url) els.urlInput.value = url;
+            const ecc = localStorage.getItem('qr_ecc');
+            if (ecc) els.ecc.value = ecc;
+
+            const margin = localStorage.getItem('qr_margin');
+            if (margin) els.marginModules.value = margin;
+            const moduleMm = localStorage.getItem('qr_moduleMm');
+            if (moduleMm) els.moduleMm.value = moduleMm;
+            const baseThickness = localStorage.getItem('qr_baseThickness');
+            if (baseThickness) els.baseThickness.value = baseThickness;
+            const pixelHeight = localStorage.getItem('qr_pixelHeight');
+            if (pixelHeight) els.pixelHeight.value = pixelHeight;
+
+            const stampOverhang = localStorage.getItem('qr_stampOverhang');
+            if (stampOverhang && els.stampOverhang) els.stampOverhang.value = stampOverhang;
+
+            const cutterEnabled = localStorage.getItem('qr_cutterEnabled');
+            if (cutterEnabled && els.cutterEnabled) els.cutterEnabled.checked = cutterEnabled === '1';
+            const cutterWallHeight = localStorage.getItem('qr_cutterWallHeight');
+            if (cutterWallHeight && els.cutterWallHeight) els.cutterWallHeight.value = cutterWallHeight;
+            const cutterWallThickness = localStorage.getItem('qr_cutterWallThickness');
+            if (cutterWallThickness && els.cutterWallThickness) els.cutterWallThickness.value = cutterWallThickness;
+            const cutterGap = localStorage.getItem('qr_cutterGap');
+            if (cutterGap && els.cutterGap) els.cutterGap.value = cutterGap;
+            const cutterInnerDraft = localStorage.getItem('qr_cutterInnerDraft');
+            if (cutterInnerDraft && els.cutterInnerDraft) els.cutterInnerDraft.value = cutterInnerDraft;
+        }
+
+        els.btnExample.addEventListener('click', () => {
+            els.urlInput.value = 'https://example.com';
+            generate();
+        });
+
+        els.btnGenerate.addEventListener('click', generate);
+        els.urlInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                generate();
+            }
+        });
+
+        els.btnDownloadStl.addEventListener('click', () => {
+            if (!last) return;
+
+            const marginModules = Math.max(0, Math.min(12, Number(els.marginModules.value || 0)));
+            const moduleMm = Math.max(0.4, Number(els.moduleMm.value || 1));
+            const baseThickness = Math.max(0.1, Number(els.baseThickness.value || 1.6));
+            const pixelHeight = Math.max(0.1, Number(els.pixelHeight.value || 1.2));
+            const stampOverhang = Math.max(0, Number(els.stampOverhang?.value || 0));
+
+            const cutterEnabled = !!els.cutterEnabled?.checked;
+            const gapMm = Math.max(0, Number(els.cutterGap?.value || 0.5));
+            const wallThicknessMm = Math.max(0.6, Number(els.cutterWallThickness?.value || 1.2));
+            const wallHeightMm = Math.max(1, Number(els.cutterWallHeight?.value || 12));
+            const innerDraftMm = Math.max(0, Number(els.cutterInnerDraft?.value || 0.2));
+
+            const name = safeFilenameFromUrl(last.text);
+            const modelName = `${name}-qr`;
+            const stl = buildHeightmapStl({
+                qr: last.qr,
+                marginModules,
+                moduleMm,
+                baseThickness,
+                pixelHeight,
+                baseOverhangMm: stampOverhang,
+                name: modelName,
+            });
+
+            const blob = new Blob([stl], { type: 'model/stl' });
+            downloadBlob(blob, `${name}-stamp.stl`);
+
+            if (cutterEnabled) {
+                const cutterModelName = `${name}-cutter-wall`;
+                const cutterStl = buildCutterWallStl({
+                    qr: last.qr,
+                    marginModules,
+                    moduleMm,
+                    gapMm,
+                    wallThicknessMm,
+                    wallHeightMm,
+                    innerDraftMm,
+                    name: cutterModelName,
+                });
+                const cutterBlob = new Blob([cutterStl], { type: 'model/stl' });
+                // Trigger a second download (separate STL part).
+                downloadBlob(cutterBlob, `${name}-cutter.stl`);
+            }
+        });
+
+        function syncCutterUi() {
+            const enabled = !!els.cutterEnabled?.checked;
+
+            if (!enabled && els.cutterDetails) {
+                els.cutterDetails.open = false;
+            }
+
+            const toToggle = [els.cutterWallHeight, els.cutterWallThickness, els.cutterGap, els.cutterInnerDraft];
+            toToggle.forEach((el) => {
+                if (!el) return;
+                el.disabled = !enabled;
+            });
+        }
+
+        if (els.cutterEnabled) {
+            els.cutterEnabled.addEventListener('change', syncCutterUi);
+        }
+
+        loadSettings();
+        // Ensure correct state on initial load (after localStorage settings load).
+        syncCutterUi();
+        // Auto-generate on load if URL already present
+        if ((els.urlInput.value || '').trim()) {
+            generate();
+        }
+    </script>
+
+    <script>
+        (function () {
+            const webglCanvas = document.getElementById('qr3dWebgl');
+            const isoCanvas = document.getElementById('qr3dCanvas');
+            const status = document.getElementById('qr3dStatus');
+            const modeEl = document.getElementById('qr3dMode');
+            const btnRotate = document.getElementById('btnRotate3d');
+            const pitchWrap = document.getElementById('qr3dPitchWrap');
+
+            function setStatus(msg) {
+                if (!status) return;
+                status.textContent = msg;
+            }
+
+            // Prefer Three.js if available. If it fails (no WebGL, import blocked), we keep the existing isometric preview.
+            async function initThree() {
+                if (!webglCanvas || !isoCanvas) return;
+
+                // Some embedded browsers (like VS Code Simple Browser) may not support WebGL.
+                try {
+                    const gl = webglCanvas.getContext('webgl') || webglCanvas.getContext('experimental-webgl');
+                    if (!gl) throw new Error('WebGL not available');
+                } catch {
+                    if (modeEl) modeEl.textContent = 'Isometric';
+                    setStatus('Three.js 3D unavailable (WebGL blocked/unsupported). Using isometric preview.');
+                    return;
+                }
+
+                let THREE;
+                let OrbitControls;
+                try {
+                    THREE = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js');
+                    ({ OrbitControls } = await import('https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js'));
+                } catch (e) {
+                    if (modeEl) modeEl.textContent = 'Isometric';
+                    setStatus('Three.js failed to load from CDN. Using isometric preview.');
+                    return;
+                }
+
+                let renderer;
+                try {
+                    renderer = new THREE.WebGLRenderer({
+                        canvas: webglCanvas,
+                        antialias: true,
+                        alpha: true,
+                        powerPreference: 'high-performance',
+                    });
+                } catch {
+                    if (modeEl) modeEl.textContent = 'Isometric';
+                    setStatus('Three.js renderer failed to initialize. Using isometric preview.');
+                    return;
+                }
+
+                // Activate Three.js mode
+                window.__qr3dDisableIso = true;
+                if (modeEl) modeEl.textContent = 'Three.js';
+                webglCanvas.style.display = 'block';
+                isoCanvas.style.display = 'none';
+                webglCanvas.style.cursor = 'grab';
+                if (pitchWrap) pitchWrap.style.display = 'none';
+
+                const scene = new THREE.Scene();
+                const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 5000);
+
+                const controls = new OrbitControls(camera, webglCanvas);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.08;
+                controls.enableRotate = true;
+                controls.enableZoom = true;
+                controls.enablePan = true;
+                controls.screenSpacePanning = true;
+                controls.rotateSpeed = 0.85;
+                controls.zoomSpeed = 0.9;
+                controls.minDistance = 0.5;
+                controls.maxDistance = 5000;
+
+                // Prevent the page from scrolling when zooming the model.
+                try {
+                    webglCanvas.addEventListener('wheel', (e) => {
+                        if (e.cancelable) e.preventDefault();
+                    }, { passive: false });
+                } catch {
+                    // ignore
+                }
+
+                webglCanvas.addEventListener('pointerdown', () => { webglCanvas.style.cursor = 'grabbing'; });
+                window.addEventListener('pointerup', () => { webglCanvas.style.cursor = 'grab'; });
+
+                scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+                const key = new THREE.DirectionalLight(0xffffff, 0.85);
+                key.position.set(2, 3, 1);
+                scene.add(key);
+
+                const modelGroup = new THREE.Group();
+                scene.add(modelGroup);
+
+                const baseMat = new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.65, metalness: 0.05 });
+                const pixMat = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.75, metalness: 0.05 });
+                const baseEdgeMat = new THREE.LineBasicMaterial({ color: 0x2d2d2d, transparent: true, opacity: 0.55 });
+                const moduleBoundaryMat = new THREE.LineBasicMaterial({ color: 0x151515, transparent: true, opacity: 0.55 });
+                const cutterMat = new THREE.MeshStandardMaterial({ color: 0x147aa6, roughness: 0.55, metalness: 0.05, transparent: true, opacity: 0.72, emissive: 0x041520, emissiveIntensity: 0.22 });
+                const cutterEdgeMat = new THREE.LineBasicMaterial({ color: 0xa6e8ff, transparent: true, opacity: 0.95 });
+
+                /** @type {null | { base?: any, pixels?: any, cutter?: any, decor?: any, disposables?: any[] }} */
+                let current = null;
+
+                function disposeCurrent() {
+                    if (!current) return;
+                    try {
+                        if (current.base) {
+                            modelGroup.remove(current.base);
+                            current.base.geometry?.dispose?.();
+                        }
+                        if (current.pixels) {
+                            modelGroup.remove(current.pixels);
+                            current.pixels.geometry?.dispose?.();
+                            current.pixels.dispose?.();
+                        }
+                        if (current.cutter) {
+                            modelGroup.remove(current.cutter);
+                            current.cutter.geometry?.dispose?.();
+                        }
+                        if (current.decor) {
+                            modelGroup.remove(current.decor);
+                        }
+                        (current.disposables || []).forEach((d) => d?.dispose?.());
+                    } catch {
+                        // ignore
+                    }
+                    current = null;
+                }
+
+                function resizeRendererToDisplaySize() {
+                    const rect = webglCanvas.getBoundingClientRect();
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    const w = Math.max(1, Math.floor(rect.width * dpr));
+                    const h = Math.max(1, Math.floor(rect.height * dpr));
+                    const changed = webglCanvas.width !== w || webglCanvas.height !== h;
+                    if (changed) {
+                        renderer.setPixelRatio(dpr);
+                        renderer.setSize(rect.width, rect.height, false);
+                        camera.aspect = rect.width / rect.height;
+                        camera.updateProjectionMatrix();
+                    }
+                    return changed;
+                }
+
+                function isDarkFactory(detail) {
+                    const size = detail.modules.size;
+                    const data = detail.modules.data;
+                    const margin = Math.max(0, Math.min(12, Number(detail.marginModules || 0)));
+                    const grid = size + margin * 2;
+                    const isDark = (r, c) => {
+                        const rr = r - margin;
+                        const cc = c - margin;
+                        if (rr < 0 || cc < 0 || rr >= size || cc >= size) return false;
+                        return !!data[rr * size + cc];
+                    };
+                    return { size, margin, grid, isDark };
+                }
+
+                function buildModel(detail) {
+                    disposeCurrent();
+
+                    const { size, margin, grid, isDark } = isDarkFactory(detail);
+                    const moduleMm = Math.max(0.2, Number(detail.moduleMm || 1));
+                    const baseThickness = Math.max(0.1, Number(detail.baseThickness || 1.6));
+                    const pixelHeight = Math.max(0.1, Number(detail.pixelHeight || 1.2));
+                    const stampOverhang = Math.max(0, Number(detail.stampOverhang || 0));
+
+                    const cutterEnabled = !!detail.cutterEnabled;
+                    const cutterWallHeight = Math.max(1, Number(detail.cutterWallHeight || 12));
+                    const cutterWallThickness = Math.max(0.6, Number(detail.cutterWallThickness || 1.2));
+                    const cutterGap = Math.max(0, Number(detail.cutterGap || 0.5));
+
+                    const W = grid * moduleMm;
+                    const H = grid * moduleMm;
+
+                    const baseW = W + 2 * stampOverhang;
+                    const baseH = H + 2 * stampOverhang;
+
+                    const disposables = [];
+
+                    const baseGeo = new THREE.BoxGeometry(baseW, baseThickness, baseH);
+                    const base = new THREE.Mesh(baseGeo, baseMat);
+                    base.position.set(0, baseThickness / 2, 0);
+                    modelGroup.add(base);
+
+                    // Visual aids: show where the overhang begins (module-region outline) and the base outer edge.
+                    const decor = new THREE.Group();
+                    modelGroup.add(decor);
+                    try {
+                        const baseEdges = new THREE.EdgesGeometry(baseGeo);
+                        const baseLines = new THREE.LineSegments(baseEdges, baseEdgeMat);
+                        baseLines.position.copy(base.position);
+                        decor.add(baseLines);
+                        disposables.push(baseEdges);
+                    } catch {
+                        // ignore
+                    }
+
+                    try {
+                        const yLine = baseThickness + 0.001;
+                        const halfW = W / 2;
+                        const halfH = H / 2;
+                        const rectGeo = new THREE.BufferGeometry().setFromPoints([
+                            new THREE.Vector3(-halfW, yLine, -halfH),
+                            new THREE.Vector3(halfW, yLine, -halfH),
+                            new THREE.Vector3(halfW, yLine, halfH),
+                            new THREE.Vector3(-halfW, yLine, halfH),
+                        ]);
+                        const rect = new THREE.LineLoop(rectGeo, moduleBoundaryMat);
+                        decor.add(rect);
+                        disposables.push(rectGeo);
+                    } catch {
+                        // ignore
+                    }
+
+                    let cutter = null;
+                    if (cutterEnabled) {
+                        const outerW = W + 2 * (cutterGap + cutterWallThickness);
+                        const outerH = H + 2 * (cutterGap + cutterWallThickness);
+
+                        const north = new THREE.Mesh(new THREE.BoxGeometry(outerW, cutterWallHeight, cutterWallThickness), cutterMat);
+                        north.position.set(0, cutterWallHeight / 2, -outerH / 2 + cutterWallThickness / 2);
+                        const south = new THREE.Mesh(new THREE.BoxGeometry(outerW, cutterWallHeight, cutterWallThickness), cutterMat);
+                        south.position.set(0, cutterWallHeight / 2, outerH / 2 - cutterWallThickness / 2);
+                        const west = new THREE.Mesh(new THREE.BoxGeometry(cutterWallThickness, cutterWallHeight, outerH - 2 * cutterWallThickness), cutterMat);
+                        west.position.set(-outerW / 2 + cutterWallThickness / 2, cutterWallHeight / 2, 0);
+                        const east = new THREE.Mesh(new THREE.BoxGeometry(cutterWallThickness, cutterWallHeight, outerH - 2 * cutterWallThickness), cutterMat);
+                        east.position.set(outerW / 2 - cutterWallThickness / 2, cutterWallHeight / 2, 0);
+
+                        cutter = new THREE.Group();
+                        cutter.add(north, south, west, east);
+
+                        // Add bright outlines to make the wall easier to see.
+                        for (const part of [north, south, west, east]) {
+                            try {
+                                const edges = new THREE.EdgesGeometry(part.geometry);
+                                const lines = new THREE.LineSegments(edges, cutterEdgeMat);
+                                lines.position.copy(part.position);
+                                lines.rotation.copy(part.rotation);
+                                lines.scale.copy(part.scale);
+                                cutter.add(lines);
+                                disposables.push(edges);
+                            } catch {
+                                // ignore
+                            }
+                        }
+
+                        modelGroup.add(cutter);
+                    }
+
+                    // Count dark cells first to size instancing.
+                    let darkCount = 0;
+                    for (let r = 0; r < grid; r++) {
+                        for (let c = 0; c < grid; c++) {
+                            if (isDark(r, c)) darkCount++;
+                        }
+                    }
+
+                    const pixGeo = new THREE.BoxGeometry(moduleMm, pixelHeight, moduleMm);
+                    const pixels = new THREE.InstancedMesh(pixGeo, pixMat, Math.max(1, darkCount));
+                    pixels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+                    const m = new THREE.Matrix4();
+                    const y = baseThickness + pixelHeight / 2;
+                    let i = 0;
+                    for (let r = 0; r < grid; r++) {
+                        for (let c = 0; c < grid; c++) {
+                            if (!isDark(r, c)) continue;
+                            const x = (c + 0.5) * moduleMm - W / 2;
+                            const z = (r + 0.5) * moduleMm - H / 2;
+                            m.makeTranslation(x, y, z);
+                            pixels.setMatrixAt(i++, m);
+                        }
+                    }
+                    pixels.count = i;
+                    pixels.instanceMatrix.needsUpdate = true;
+                    modelGroup.add(pixels);
+
+                    const targetY = baseThickness * 0.5;
+                    controls.target.set(0, targetY, 0);
+                    const cutterOuterW = cutterEnabled ? (W + 2 * (cutterGap + cutterWallThickness)) : W;
+                    const cutterOuterH = cutterEnabled ? (H + 2 * (cutterGap + cutterWallThickness)) : H;
+                    const visualW = Math.max(baseW, cutterOuterW);
+                    const visualH = Math.max(baseH, cutterOuterH);
+                    const maxXY = Math.max(visualW, visualH);
+                    const maxY = Math.max(baseThickness + pixelHeight, cutterEnabled ? cutterWallHeight : 0);
+                    const dist = maxXY * 1.25 + maxY * 6;
+                    camera.position.set(dist * 0.7, dist * 0.55, dist * 0.7);
+                    camera.lookAt(controls.target);
+                    controls.update();
+
+                    const cutterOuterOffset = cutterGap + cutterWallThickness;
+                    const stampOverhangOk = stampOverhang >= cutterOuterOffset;
+                    current = { base, pixels, cutter, decor, disposables };
+
+                    setStatus(
+                        `Three.js model: stamp${cutterEnabled ? ' + cutter wall' : ''} (${grid}×${grid} modules, raised: ${darkCount}).` +
+                        `${cutterEnabled && !stampOverhangOk ? ' Note: stamp overhang < cutter outer offset; the stamp may not sit on the wall.' : ''} ` +
+                        `Drag to orbit; scroll to zoom.`
+                    );
+                }
+
+                function toggleAutoRotate() {
+                    controls.autoRotate = !controls.autoRotate;
+                    controls.autoRotateSpeed = 1.2;
+                    setStatus(
+                        controls.autoRotate
+                            ? 'Three.js: auto-rotate ON. Drag to orbit; scroll to zoom.'
+                            : 'Three.js: auto-rotate OFF. Drag to orbit; scroll to zoom.'
+                    );
+                }
+
+                if (btnRotate) {
+                    btnRotate.addEventListener('click', () => {
+                        toggleAutoRotate();
+                    });
+                }
+
+                window.addEventListener('qr:generated', (ev) => {
+                    try {
+                        buildModel(ev.detail);
+                    } catch {
+                        setStatus('Three.js failed to render this model. Using isometric preview.');
+                        // Hard fallback
+                        window.__qr3dDisableIso = false;
+                        if (modeEl) modeEl.textContent = 'Isometric';
+                        webglCanvas.style.display = 'none';
+                        isoCanvas.style.display = 'block';
+                        if (pitchWrap) pitchWrap.style.display = '';
+                    }
+                });
+
+                const onResize = () => resizeRendererToDisplaySize();
+                try {
+                    const ro = new ResizeObserver(onResize);
+                    ro.observe(webglCanvas);
+                } catch {
+                    // ignore
+                }
+                window.addEventListener('resize', onResize);
+
+                function animate() {
+                    resizeRendererToDisplaySize();
+                    controls.update();
+                    renderer.render(scene, camera);
+                    requestAnimationFrame(animate);
+                }
+                animate();
+            }
+
+            initThree();
+        })();
+    </script>
+
+    <script>
+        (function () {
+            const canvas = document.getElementById('qr3dCanvas');
+            const status = document.getElementById('qr3dStatus');
+            const btnRotate = document.getElementById('btnRotate3d');
+            const ctx = canvas.getContext('2d');
+            const pitch = document.getElementById('qr3dPitch');
+            const pitchVal = document.getElementById('qr3dPitchVal');
+            const pitchWrap = document.getElementById('qr3dPitchWrap');
+            const zoom = document.getElementById('qr3dZoom');
+            const zoomVal = document.getElementById('qr3dZoomVal');
+
+            let yawDeg = 0;
+            let pitchDeg = 85;
+            let zoomMul = 2.5;
+            let lastDetail = null;
+            let dragging = false;
+            let lastX = 0;
+
+            function setStatus(msg) {
+                if (!status) return;
+                status.textContent = msg;
+            }
+
+            function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+            function setPitchFromUi() {
+                if (!pitch) return;
+                const v = clamp(Number(pitch.value || 85), 0, 85);
+                pitchDeg = v;
+                if (pitchVal) pitchVal.textContent = `${v}°`;
+                if (lastDetail) render(lastDetail);
+            }
+
+            function setZoomFromUi() {
+                if (!zoom) return;
+                const v = clamp(Number(zoom.value || 2.5), 0.6, 3.5);
+                zoomMul = v;
+                if (zoomVal) zoomVal.textContent = `${v.toFixed(2)}×`;
+                if (lastDetail) render(lastDetail);
+            }
+
+            function resizeCanvasToDisplaySize() {
+                const rect = canvas.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const w = Math.max(1, Math.floor(rect.width * dpr));
+                const h = Math.max(1, Math.floor(rect.height * dpr));
+                if (canvas.width !== w || canvas.height !== h) {
+                    canvas.width = w;
+                    canvas.height = h;
+                }
+                return { w, h, dpr };
+            }
+
+            function projectIso(x, y, z, scale, ox, oy) {
+                // Rotate around Y (spin) + X (tilt), then do a simple orthographic projection.
+                // This keeps the model "straight" instead of inherently diagonal like classic isometric.
+                const yaw = (yawDeg * Math.PI) / 180;
+                const pitch = (pitchDeg * Math.PI) / 180;
+
+                const cy = Math.cos(yaw);
+                const sy = Math.sin(yaw);
+                const x1 = x * cy - z * sy;
+                const z1 = x * sy + z * cy;
+                const y1 = y;
+
+                const cx = Math.cos(pitch);
+                const sx = Math.sin(pitch);
+                const y2 = y1 * cx - z1 * sx;
+
+                const px = x1;
+                const py = -y2;
+                return [ox + px * scale, oy + py * scale];
+            }
+
+            function drawQuad(p1, p2, p3, p4, fill, stroke) {
+                ctx.beginPath();
+                ctx.moveTo(p1[0], p1[1]);
+                ctx.lineTo(p2[0], p2[1]);
+                ctx.lineTo(p3[0], p3[1]);
+                ctx.lineTo(p4[0], p4[1]);
+                ctx.closePath();
+                ctx.fillStyle = fill;
+                ctx.fill();
+                if (stroke) {
+                    ctx.strokeStyle = stroke;
+                    ctx.lineWidth = 1.25;
+                    ctx.stroke();
+                }
+            }
+
+            function strokeLoop(p1, p2, p3, p4, stroke) {
+                ctx.beginPath();
+                ctx.moveTo(p1[0], p1[1]);
+                ctx.lineTo(p2[0], p2[1]);
+                ctx.lineTo(p3[0], p3[1]);
+                ctx.lineTo(p4[0], p4[1]);
+                ctx.closePath();
+                ctx.strokeStyle = stroke;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            function clear() {
+                resizeCanvasToDisplaySize();
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                // Background
+                ctx.fillStyle = 'rgba(0,0,0,0.18)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            function render(detail) {
+                if (window.__qr3dDisableIso) return;
+                lastDetail = detail;
+                clear();
+
+                const modules = detail.modules;
+                const size = modules.size;
+                const data = modules.data;
+                const margin = clamp(Number(detail.marginModules || 0), 0, 12);
+                const moduleMm = Math.max(0.2, Number(detail.moduleMm || 1));
+                const baseThickness = Math.max(0.1, Number(detail.baseThickness || 1.6));
+                const pixelHeight = Math.max(0.1, Number(detail.pixelHeight || 1.2));
+                const stampOverhang = Math.max(0, Number(detail.stampOverhang || 0));
+
+                const cutterEnabled = !!detail.cutterEnabled;
+                const cutterWallHeight = Math.max(1, Number(detail.cutterWallHeight || 12));
+                const cutterWallThickness = Math.max(0.6, Number(detail.cutterWallThickness || 1.2));
+                const cutterGap = Math.max(0, Number(detail.cutterGap || 0.5));
+
+                const grid = size + margin * 2;
+                const W = grid * moduleMm;
+                const H = grid * moduleMm;
+                const baseW = W + 2 * stampOverhang;
+                const baseH = H + 2 * stampOverhang;
+                const outerW = cutterEnabled ? (W + 2 * (cutterGap + cutterWallThickness)) : W;
+                const outerH = cutterEnabled ? (H + 2 * (cutterGap + cutterWallThickness)) : H;
+                const visualW = Math.max(baseW, outerW);
+                const visualH = Math.max(baseH, outerH);
+                const totalHeight = Math.max(baseThickness + pixelHeight, cutterEnabled ? cutterWallHeight : 0);
+
+                const rect = canvas.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const viewW = Math.max(1, rect.width);
+                const viewH = Math.max(1, rect.height);
+
+                // Pick a scale that fits the model
+                const fit = Math.max(visualW, visualH) + totalHeight * 2;
+                const pxPerMm = clamp(Math.min(viewW, viewH) / fit, 2, 14) * zoomMul;
+                const scale = pxPerMm * dpr;
+
+                const ox = canvas.width / 2;
+                const oy = canvas.height * 0.62;
+
+                // Optional cutter wall (simple straight wall for preview)
+                if (cutterEnabled) {
+                    const cx0 = -outerW / 2;
+                    const cx1 = outerW / 2;
+                    const cz0 = -outerH / 2;
+                    const cz1 = outerH / 2;
+                    const cy0 = 0;
+                    const cy1 = cutterWallHeight;
+
+                    const innerW = W + 2 * cutterGap;
+                    const innerH = H + 2 * cutterGap;
+                    const ix0 = -innerW / 2;
+                    const ix1 = innerW / 2;
+                    const iz0 = -innerH / 2;
+                    const iz1 = innerH / 2;
+
+                    const bg = 'rgba(0,0,0,0.18)';
+
+                    // top face
+                    const cTopA = projectIso(cx0, cy1, cz0, scale, ox, oy);
+                    const cTopB = projectIso(cx1, cy1, cz0, scale, ox, oy);
+                    const cTopC = projectIso(cx1, cy1, cz1, scale, ox, oy);
+                    const cTopD = projectIso(cx0, cy1, cz1, scale, ox, oy);
+                    drawQuad(cTopA, cTopB, cTopC, cTopD, 'rgba(20,122,166,0.26)', 'rgba(166,232,255,0.35)');
+
+                    // punch out the opening so it reads as a ring
+                    const cHoleA = projectIso(ix0, cy1, iz0, scale, ox, oy);
+                    const cHoleB = projectIso(ix1, cy1, iz0, scale, ox, oy);
+                    const cHoleC = projectIso(ix1, cy1, iz1, scale, ox, oy);
+                    const cHoleD = projectIso(ix0, cy1, iz1, scale, ox, oy);
+                    drawQuad(cHoleA, cHoleB, cHoleC, cHoleD, bg, null);
+
+                    // inner opening outline at the top (helps readability)
+                    const iA = projectIso(ix0, cy1, iz0, scale, ox, oy);
+                    const iB = projectIso(ix1, cy1, iz0, scale, ox, oy);
+                    const iC = projectIso(ix1, cy1, iz1, scale, ox, oy);
+                    const iD = projectIso(ix0, cy1, iz1, scale, ox, oy);
+                    strokeLoop(iA, iB, iC, iD, 'rgba(210,248,255,0.78)');
+
+                    // outer top outline
+                    strokeLoop(cTopA, cTopB, cTopC, cTopD, 'rgba(120,210,245,0.55)');
+
+                    // front face (+z)
+                    const cFA = projectIso(cx0, cy0, cz1, scale, ox, oy);
+                    const cFB = projectIso(cx1, cy0, cz1, scale, ox, oy);
+                    const cFC = projectIso(cx1, cy1, cz1, scale, ox, oy);
+                    const cFD = projectIso(cx0, cy1, cz1, scale, ox, oy);
+                    drawQuad(cFA, cFB, cFC, cFD, 'rgba(20,122,166,0.14)', null);
+
+                    // right face (+x)
+                    const cRA = projectIso(cx1, cy0, cz0, scale, ox, oy);
+                    const cRB = projectIso(cx1, cy0, cz1, scale, ox, oy);
+                    const cRC = projectIso(cx1, cy1, cz1, scale, ox, oy);
+                    const cRD = projectIso(cx1, cy1, cz0, scale, ox, oy);
+                    drawQuad(cRA, cRB, cRC, cRD, 'rgba(20,122,166,0.18)', null);
+                }
+
+                const isDark = (r, c) => {
+                    const rr = r - margin;
+                    const cc = c - margin;
+                    if (rr < 0 || cc < 0 || rr >= size || cc >= size) return false;
+                    return !!data[rr * size + cc];
+                };
+
+                // Draw base as one slab
+                const x0 = -baseW / 2;
+                const x1 = baseW / 2;
+                const z0 = -baseH / 2;
+                const z1 = baseH / 2;
+                const y0 = 0;
+                const y1 = baseThickness;
+
+                const topA = projectIso(x0, y1, z0, scale, ox, oy);
+                const topB = projectIso(x1, y1, z0, scale, ox, oy);
+                const topC = projectIso(x1, y1, z1, scale, ox, oy);
+                const topD = projectIso(x0, y1, z1, scale, ox, oy);
+                drawQuad(topA, topB, topC, topD, 'rgba(240,240,240,0.92)', 'rgba(255,255,255,0.10)');
+
+                // Outline the module region so it's obvious where the base overhang begins.
+                const mx0 = -W / 2;
+                const mx1 = W / 2;
+                const mz0 = -H / 2;
+                const mz1 = H / 2;
+                const mA = projectIso(mx0, y1, mz0, scale, ox, oy);
+                const mB = projectIso(mx1, y1, mz0, scale, ox, oy);
+                const mC = projectIso(mx1, y1, mz1, scale, ox, oy);
+                const mD = projectIso(mx0, y1, mz1, scale, ox, oy);
+                strokeLoop(mA, mB, mC, mD, 'rgba(25,25,25,0.35)');
+
+                // Front face (toward +z)
+                const fA = projectIso(x0, y0, z1, scale, ox, oy);
+                const fB = projectIso(x1, y0, z1, scale, ox, oy);
+                const fC = projectIso(x1, y1, z1, scale, ox, oy);
+                const fD = projectIso(x0, y1, z1, scale, ox, oy);
+                drawQuad(fA, fB, fC, fD, 'rgba(210,210,210,0.85)', null);
+
+                // Right face (toward +x)
+                const rA = projectIso(x1, y0, z0, scale, ox, oy);
+                const rB = projectIso(x1, y0, z1, scale, ox, oy);
+                const rC = projectIso(x1, y1, z1, scale, ox, oy);
+                const rD = projectIso(x1, y1, z0, scale, ox, oy);
+                drawQuad(rA, rB, rC, rD, 'rgba(195,195,195,0.82)', null);
+
+                // Raised pixels (painter's algorithm: draw far-to-near using (r+c))
+                let darkCount = 0;
+                for (let rr = 0; rr < grid; rr++) {
+                    for (let cc = 0; cc < grid; cc++) {
+                        if (isDark(rr, cc)) darkCount++;
+                    }
+                }
+
+                const topFill = 'rgba(30,30,30,0.96)';
+                const frontFill = 'rgba(18,18,18,0.96)';
+                const rightFill = 'rgba(12,12,12,0.96)';
+                const edge = 'rgba(255,255,255,0.06)';
+
+                const yTop = baseThickness + pixelHeight;
+
+                for (let sum = 0; sum <= (grid - 1) * 2; sum++) {
+                    for (let rr = 0; rr < grid; rr++) {
+                        const cc = sum - rr;
+                        if (cc < 0 || cc >= grid) continue;
+                        if (!isDark(rr, cc)) continue;
+
+                        const bx0 = -W / 2 + cc * moduleMm;
+                        const bx1 = bx0 + moduleMm;
+                        const bz0 = -H / 2 + rr * moduleMm;
+                        const bz1 = bz0 + moduleMm;
+
+                        // top face
+                        const pA = projectIso(bx0, yTop, bz0, scale, ox, oy);
+                        const pB = projectIso(bx1, yTop, bz0, scale, ox, oy);
+                        const pC = projectIso(bx1, yTop, bz1, scale, ox, oy);
+                        const pD = projectIso(bx0, yTop, bz1, scale, ox, oy);
+                        drawQuad(pA, pB, pC, pD, topFill, edge);
+
+                        // front face (+z)
+                        const pfA = projectIso(bx0, y1, bz1, scale, ox, oy);
+                        const pfB = projectIso(bx1, y1, bz1, scale, ox, oy);
+                        const pfC = projectIso(bx1, yTop, bz1, scale, ox, oy);
+                        const pfD = projectIso(bx0, yTop, bz1, scale, ox, oy);
+                        drawQuad(pfA, pfB, pfC, pfD, frontFill, null);
+
+                        // right face (+x)
+                        const prA = projectIso(bx1, y1, bz0, scale, ox, oy);
+                        const prB = projectIso(bx1, y1, bz1, scale, ox, oy);
+                        const prC = projectIso(bx1, yTop, bz1, scale, ox, oy);
+                        const prD = projectIso(bx1, yTop, bz0, scale, ox, oy);
+                        drawQuad(prA, prB, prC, prD, rightFill, null);
+                    }
+                }
+
+                setStatus(`3D model: stamp${cutterEnabled ? ' + cutter wall' : ''} (${grid}×${grid} modules, raised: ${darkCount}). Drag to rotate; use Tilt for aerial view.`);
+            }
+
+            btnRotate.addEventListener('click', () => {
+                if (window.__qr3dDisableIso) return;
+                yawDeg = (yawDeg + 90) % 360;
+                if (lastDetail) render(lastDetail);
+            });
+
+            // Drag to rotate (isometric mode)
+            canvas.style.cursor = 'grab';
+            canvas.style.touchAction = 'none';
+
+            // Ensure tilt UI is visible in isometric mode
+            if (pitchWrap) pitchWrap.style.display = '';
+            if (pitch) {
+                pitch.addEventListener('input', () => {
+                    if (window.__qr3dDisableIso) return;
+                    setPitchFromUi();
+                });
+            }
+            setPitchFromUi();
+
+            if (zoom) {
+                zoom.addEventListener('input', () => {
+                    if (window.__qr3dDisableIso) return;
+                    setZoomFromUi();
+                });
+            }
+            setZoomFromUi();
+
+            canvas.addEventListener('pointerdown', (e) => {
+                if (window.__qr3dDisableIso) return;
+                dragging = true;
+                lastX = e.clientX;
+                canvas.setPointerCapture?.(e.pointerId);
+                canvas.style.cursor = 'grabbing';
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (window.__qr3dDisableIso) return;
+                if (!dragging) return;
+                const dx = e.clientX - lastX;
+                lastX = e.clientX;
+                yawDeg = (yawDeg + dx * 0.35) % 360;
+                if (lastDetail) render(lastDetail);
+            });
+
+            canvas.addEventListener('pointerup', () => {
+                if (window.__qr3dDisableIso) return;
+                dragging = false;
+                canvas.style.cursor = 'grab';
+            });
+
+            canvas.addEventListener('pointercancel', () => {
+                if (window.__qr3dDisableIso) return;
+                dragging = false;
+                canvas.style.cursor = 'grab';
+            });
+
+            // Wheel zoom (isometric mode)
+            canvas.addEventListener('wheel', (e) => {
+                if (window.__qr3dDisableIso) return;
+                if (e.cancelable) e.preventDefault();
+
+                const delta = Math.sign(e.deltaY || 0);
+                // Wheel down => zoom out, wheel up => zoom in
+                zoomMul = clamp(zoomMul * (delta > 0 ? 0.92 : 1.08), 0.6, 3.5);
+                if (zoom) zoom.value = String(zoomMul);
+                if (zoomVal) zoomVal.textContent = `${zoomMul.toFixed(2)}×`;
+                if (lastDetail) render(lastDetail);
+            }, { passive: false });
+
+            window.addEventListener('qr:generated', (ev) => {
+                if (window.__qr3dDisableIso) return;
+                render(ev.detail);
+            });
+
+            // Keep preview crisp on resize
+            const onResize = () => { if (lastDetail) render(lastDetail); else clear(); };
+            try {
+                const ro = new ResizeObserver(onResize);
+                ro.observe(canvas);
+            } catch {
+                // ignore
+            }
+            window.addEventListener('resize', onResize);
+            clear();
+        })();
+    </script>
+</body>
+</html>
