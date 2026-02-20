@@ -1,5 +1,7 @@
 # Cookie QR Stamp (QR → STL Generator)
 
+![Cookie QR Stamp preview](image.png)
+
 Live app: https://karpatic.github.io/cookieqr/
 
 CookieQR - Create cookie cutters from QR codes. 
